@@ -1840,7 +1840,7 @@ async def get_num_tracks() -> str:
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        num_tracks = response.get('result', {}).get('num_tracks', 0)
+        num_tracks = response.get('result', {}).get('data', 0)
         return f"Number of Tracks: {num_tracks}"
     else:
         return f"Error getting number of tracks: {response.get('message', 'Unknown error')}"
