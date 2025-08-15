@@ -215,7 +215,7 @@ async def test() -> str:
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Live Test: {response['result'].get('status')}"
+        return f"Live Test: {response['result'].get('data')}"
     else:
         return f"Error testing Live and OSC: {response.get('message', 'Unknown error')}"
 
@@ -1819,7 +1819,7 @@ async def get_num_scenes() -> str:
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        num_scenes = response.get('result', {}).get('num_scenes', 0)
+        num_scenes = response.get('result', {}).get('data', 0)
         return f"Number of Scenes: {num_scenes}"
     else:
         return f"Error getting number of scenes: {response.get('message', 'Unknown error')}"
@@ -1868,7 +1868,7 @@ async def get_track_names(index_min: Optional[int] = None, index_max: Optional[i
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        track_names = response.get('result', {}).get('track_names', [])
+        track_names = response.get('result', {}).get('data', [])
         return f"Track Names: {track_names}"
     else:
         return f"Error getting track names: {response.get('message', 'Unknown error')}"
@@ -2226,7 +2226,7 @@ async def get_available_input_routing_channels(track_id: int) -> str:
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        channel_list = response.get('result', {}).get('channel_list', [])
+        channel_list = response.get('result', {}).get('data', [])
         return f"Track ID {track_id} available input routing channels: {channel_list}"
     else:
         return f"Error getting available input routing channels for track ID {track_id}: {response.get('message', 'Unknown error')}"
@@ -2476,7 +2476,7 @@ async def has_audio_input(track_id: int) -> str:
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        has_audio_input_status = response.get('result', {}).get('has_audio_input', False)
+        has_audio_input_status = response.get('result', {}).get('data', False)
         return f"Track ID {track_id} has audio input: {'Yes' if has_audio_input_status else 'No'}"
     else:
         return f"Error checking for audio input capability on track ID {track_id}: {response.get('message', 'Unknown error')}"
@@ -2526,7 +2526,7 @@ async def has_midi_input(track_id: int) -> str:
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        has_midi_input_status = response.get('result', {}).get('has_midi_input', False)
+        has_midi_input_status = response.get('result', {}).get('data', False)
         return f"Track ID {track_id} has MIDI input: {'Yes' if has_midi_input_status else 'No'}"
     else:
         return f"Error checking for MIDI input capability on track ID {track_id}: {response.get('message', 'Unknown error')}"
@@ -2576,7 +2576,7 @@ async def get_track_input_routing_channel(track_id: int) -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Track ID {track_id} input routing channel: {response.get('result', {}).get('channel', None)}"
+        return f"Track ID {track_id} input routing channel: {response.get('result', {}).get('data', None)}"
     else:
         return f"Error getting input routing channel for track ID {track_id}: {response.get('message', 'Unknown error')}"
     
@@ -3100,7 +3100,7 @@ async def set_track_input_routing_channel(track_id: int, channel: str) -> str:
 
     Args:
         track_id: An integer indicating the track ID to set the routing channel for.
-        channel: A string representing the desired routing channel.
+        channel: A string representing the desired routing channel 1, 1/2 or 2.
 
     Returns:
         A response message indicating success or failure of the operation.
@@ -3364,7 +3364,7 @@ async def get_track_clip_names(track_id: int) -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Track ID {track_id} clip names: {response.get('result', {}).get('names', [])}"
+        return f"Track ID {track_id} clip names: {response.get('result', {}).get('data', [])}"
     else:
         return f"Error getting clip names for track ID {track_id}: {response.get('message', 'Unknown error')}"
     
@@ -3533,7 +3533,7 @@ async def get_track_device_names(track_id: int) -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Track ID {track_id} device names: {response.get('result', {}).get('names', [])}"
+        return f"Track ID {track_id} device names: {response.get('result', {}).get('data', [])}"
     else:
         return f"Error getting device names for track ID {track_id}: {response.get('message', 'Unknown error')}"
     
@@ -4787,7 +4787,7 @@ async def get_scene_color(scene_id: int) -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Scene ID {scene_id} color: {response.get('result', {}).get('color', None)}"
+        return f"Scene ID {scene_id} color: {response.get('result', {}).get('data', None)}"
     else:
         return f"Error getting color for scene with ID {scene_id}: {response.get('message', 'Unknown error')}"
     
@@ -4811,7 +4811,7 @@ async def get_scene_color_index(scene_id: int) -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Scene ID {scene_id} color index: {response.get('result', {}).get('color_index', None)}"
+        return f"Scene ID {scene_id} color index: {response.get('result', {}).get('data', None)}"
     else:
         return f"Error getting color index for scene with ID {scene_id}: {response.get('message', 'Unknown error')}"
     
@@ -4883,7 +4883,7 @@ async def get_scene_name(scene_id: int) -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Scene ID {scene_id} name: {response.get('result', {}).get('name', None)}"
+        return f"Scene ID {scene_id} name: {response.get('result', {}).get('data', None)}"
     else:
         return f"Error getting name for scene with ID {scene_id}: {response.get('message', 'Unknown error')}"
     
