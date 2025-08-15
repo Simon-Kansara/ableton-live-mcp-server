@@ -795,8 +795,8 @@ async def get_arrangement_overdub() -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        overdub_status = response['result'].get('overdub')
-        return f"Arrangement Overdub: {'On' if overdub_status else 'Off'}"
+        overdub_status = response['result'].get('data')
+        return f"Arrangement Overdub: {'On' if overdub_status is True else 'Off'}"
     else:
         return f"Error getting arrangement overdub status: {response.get('message', 'Unknown error')}"
     
@@ -817,7 +817,7 @@ async def get_back_to_arranger() -> str:
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        back_to_arranger_status = response['result'].get('back_to_arranger')
+        back_to_arranger_status = response['result'].get('data')
         return f"Back to Arranger: {'On' if back_to_arranger_status else 'Off'}"
     else:
         return f"Error getting back to arranger status: {response.get('message', 'Unknown error')}"
