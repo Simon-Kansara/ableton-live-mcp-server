@@ -431,27 +431,27 @@ async def create_scene(scene_index: int) -> str:
     
 # /live/song/cue_point/jump
 @mcp.tool()
-async def create_scene(scene_index: int) -> str:
+async def jump_to_cue_point(cue_point: int) -> str:
     """
-    Creates a new scene at the specified index in Ableton Live.
+    Handle a jump_to_cue_point request.
     
     Parameters:
-    - scene_index (int): The index at which to create the new scene.
+    - cue_point (int): The cue point to jump to.
 
     Returns:
-    - str: A message indicating whether the scene was created successfully or if there was an error.
+    - str: A message indicating whether the jump was successfully or if there was an error.
     """
 
     params = {
-        "address": "/live/song/create_scene",
-        "args": [scene_index]
+        "address": "/live/song/cue_point_jump",
+        "args": [cue_point]
     }
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        return f"Scene created at index {scene_index}"
+        return f"Jumped to {cue_point}"
     else:
-        return f"Error creating scene: {response.get('message', 'Unknown error')}"
+        return f"Error jumping to point: {response.get('message', 'Unknown error')}"
 
 # /live/song/delete_scene
 @mcp.tool()
