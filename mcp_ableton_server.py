@@ -702,7 +702,7 @@ async def stop_playing() -> str:
 
 # /live/song/stop_all_clips
 @mcp.tool()
-async def stop_all_clips() -> str:
+async def song_stop_all_clips() -> str:
     """
     Stops all clips currently playing in Ableton Live.
     """
@@ -1121,26 +1121,30 @@ async def get_nudge_up_status() -> str:
     
 # /live/song/get/punch_in
 @mcp.tool()
-async def get_nudge_up_status() -> str:
+async def get_punch_in_status() -> str:
     """
-    Returns the current status of Nudge Up in Ableton Live.
+    Retrieves the current status of Punch In functionality in Ableton Live.
     
-    This function sends an RPC request to Ableton Live to retrieve the status of the Nudge Up feature. If successful, it returns whether Nudge Up is enabled or disabled. If there is an error, it returns a descriptive error message.
+    Returns a string indicating whether Punch In is enabled or disabled, along with any error messages if applicable.
+    
+    Args:
+        None
     
     Returns:
-        str: A string indicating the status of Nudge Up (either "Enabled" or "Disabled") or an error message.
+        str: The punch in status message.
     """
 
     params = {
-        "address": "/live/song/get/nudge_up"
+        "address": "/live/song/get/punch_in"
     }
     
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        nudge_up_enabled = response['result'].get('enabled')
-        return f"Nudge Up: {'Enabled' if nudge_up_enabled else 'Disabled'}"
+        punch_in_enabled = response['result'].get('enabled')
+        return f"Punch Out: {'Enabled' if punch_in_enabled else 'Disabled'}"
     else:
-        return f"Error getting nudge up status: {response.get('message', 'Unknown error')}"
+        return f"Error getting punch out status: {response.get('message', 'Unknown error')}"
+    
     
 # /live/song/get/punch_out
 @mcp.tool()
@@ -1864,7 +1868,7 @@ async def get_track_names(index_min: Optional[int] = None, index_max: Optional[i
     }
 
     if index_min is not None and index_max is not None:
-        params["args"] = [index_min, index_max]
+        params['args'] = [index_min, index_max]
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
@@ -2159,7 +2163,7 @@ async def stop_listen_selected_track() -> str:
 ## Track methods
 # /live/track/stop_all_clips
 @mcp.tool()
-async def stop_all_clips(track_id: int) -> str:
+async def track_stop_all_clips(track_id: int) -> str:
     """
     Stop all clips on a specific track in Ableton Live using its track ID.
 
