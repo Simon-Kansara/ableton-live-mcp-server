@@ -79,17 +79,20 @@ class AbletonOSCDaemon:
                 try:
                     message = json.loads(data.decode())
                     print(f"[RECEIVED MESSAGE] From {client_address}: {message}")
-                    
-                    command = message.get('command')
 
-                    
+                    # Support both legacy format and JSON-RPC format
+                    command = message.get('command') or message.get('method')
+                    request_id = message.get('id')
+                    params = message.get('params', {})
+
+
                     if command == 'send_message':
-                        # Extract OSC message details
-                        address = message.get('address')
-                        args = message.get('args', [])
+                        # Extract OSC message details (from params for JSON-RPC, or directly for legacy)
+                        address = params.get('address') or message.get('address')
+                        args = params.get('args', message.get('args', []))
                         
                         # For commands that expect responses, set up a future
-                        if address.startswith(('/live/device/get', '/live/scene/get', '/live/view/get', '/live/clip/get', '/live/clip_slot/get', '/live/track/get', '/live/song/get', '/live/api/get', '/live/application/get', '/live/test', '/live/error')):
+                        if address.startswith(('/live/device/get', '/live/device/set', '/live/scene/get', '/live/view/get', '/live/clip/get', '/live/clip_slot/get', '/live/track/get', '/live/song/get', '/live/api/get', '/live/application/get', '/live/test', '/live/error')):
                             # Create response future with timeout
                             future = asyncio.Future()
                             self.pending_responses[address] = future
@@ -101,20 +104,25 @@ class AbletonOSCDaemon:
                                 # Wait for response with timeout
                                 response = await asyncio.wait_for(future, timeout=5.0)
                                 print(f"[OSC RESPONSE] Received: {response}")
-                                writer.write(json.dumps(response).encode())
+                                if request_id:
+                                    writer.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "result": response}).encode())
+                                else:
+                                    writer.write(json.dumps(response).encode())
                             except asyncio.TimeoutError:
-                                response = {
-                                    'status': 'error',
-                                    'message': f'Timeout waiting for response to {address}'
-                                }
-                                print(f"[OSC TIMEOUT] {response}")
-                                writer.write(json.dumps(response).encode())
-                                
+                                error_msg = f'Timeout waiting for response to {address}'
+                                print(f"[OSC TIMEOUT] {error_msg}")
+                                if request_id:
+                                    writer.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32000, "message": error_msg}}).encode())
+                                else:
+                                    writer.write(json.dumps({'status': 'error', 'message': error_msg}).encode())
+
                         else:
                             # For commands that don't expect responses
                             self.osc_client.send_message(address, args)
-                            response = {'status': 'sent'}
-                            writer.write(json.dumps(response).encode())
+                            if request_id:
+                                writer.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "result": {'status': 'sent'}}).encode())
+                            else:
+                                writer.write(json.dumps({'status': 'sent'}).encode())
                             
                     elif command == 'get_status':
                         response = {
@@ -123,11 +131,17 @@ class AbletonOSCDaemon:
                             'receive_port': self.receive_port
                         }
                         print(f"[STATUS REQUEST] Responding with: {response}")
-                        writer.write(json.dumps(response).encode())
+                        if request_id:
+                            writer.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "result": response}).encode())
+                        else:
+                            writer.write(json.dumps(response).encode())
                     else:
-                        response = {'status': 'error', 'message': 'Unknown command'}
+                        error_msg = 'Unknown command'
                         print(f"[UNKNOWN COMMAND] Received: {message}")
-                        writer.write(json.dumps(response).encode())
+                        if request_id:
+                            writer.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": error_msg}}).encode())
+                        else:
+                            writer.write(json.dumps({'status': 'error', 'message': error_msg}).encode())
                     
                     await writer.drain()
                     
