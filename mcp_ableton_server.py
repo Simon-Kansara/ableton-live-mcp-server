@@ -200,11 +200,11 @@ ableton_client = AbletonClient()
 async def get_track_names(index_min: Optional[int] = None, index_max: Optional[int] = None) -> str:
     """
     Get the names of tracks in Ableton Live.
-    
+
     Args:
         index_min: Optional minimum track index
         index_max: Optional maximum track index
-    
+
     Returns:
         A formatted string containing track names
     """
@@ -218,15 +218,22 @@ async def get_track_names(index_min: Optional[int] = None, index_max: Optional[i
 
     response = await ableton_client.send_rpc_request("send_message", params)
     if response['status'] == 'ok':
-        track_names = response['result'].get('status')
-        # Ici, j'ai mis 'status' car dans le daemon, on renvoie "result": {"status":"sent"} ou autre
-        # Mais si vous modifiez le daemon pour retourner vraiment les noms de pistes, changez la structure correspondante.
-        if not track_names:
-            return "No tracks found"
-        # Supposons qu'on reçoive un tableau de noms => adapter en conséquence
-        # track_names = ["Track1", "Track2", ...]
-        # ...
-        return f"Track Names: {track_names}"
+        result = response.get('result', {})
+        # The daemon now returns: {"status": "success", "address": "...", "data": [...]}
+        if result.get('status') == 'success':
+            track_data = result.get('data', [])
+            if not track_data:
+                return "No tracks found"
+            # OSC returns track names as args after the address
+            # Filter out non-string items (like indices) if needed
+            track_names = [item for item in track_data if isinstance(item, str)]
+            if track_names:
+                return f"Track Names: {', '.join(track_names)}"
+            return f"Track Data: {track_data}"
+        elif result.get('status') == 'sent':
+            return "Command sent (no response expected from this address)"
+        else:
+            return f"Unexpected result: {result}"
     else:
         return f"Error getting track names: {response.get('message', 'Unknown error')}"
 
