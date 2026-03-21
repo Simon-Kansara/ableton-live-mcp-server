@@ -5,7 +5,8 @@ from pythonosc.osc_server import AsyncIOOSCUDPServer
 from pythonosc.dispatcher import Dispatcher
 import json
 import logging
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
+import rtmidi
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 logger = logging.getLogger("ableton-osc-daemon")
@@ -27,6 +28,9 @@ class AbletonOSCDaemon:
         # Store active connections waiting for responses
         self.pending_responses: Dict[str, asyncio.Future] = {}
 
+        # MIDI output port cache: {device_name: rtmidi.MidiOut}
+        self._midi_outputs: Dict[str, rtmidi.MidiOut] = {}
+
         # Initialize OSC server dispatcher
         self.dispatcher = Dispatcher()
         self.dispatcher.set_default_handler(self.handle_ableton_message)
@@ -45,6 +49,32 @@ class AbletonOSCDaemon:
                     'data': args
                 })
             del self.pending_responses[address]
+
+    def _list_midi_outputs(self) -> List[str]:
+        """List available MIDI output port names."""
+        probe = rtmidi.MidiOut()
+        ports = probe.get_ports()
+        del probe
+        return ports
+
+    def _get_midi_output(self, device_name: str) -> rtmidi.MidiOut:
+        """Get or open a cached MIDI output port by name (substring match)."""
+        if device_name in self._midi_outputs:
+            return self._midi_outputs[device_name]
+
+        probe = rtmidi.MidiOut()
+        ports = probe.get_ports()
+        del probe
+
+        for i, name in enumerate(ports):
+            if device_name.lower() in name.lower():
+                midiout = rtmidi.MidiOut()
+                midiout.open_port(i)
+                self._midi_outputs[device_name] = midiout
+                logger.info(f"Opened MIDI output: {name} (matched '{device_name}')")
+                return midiout
+
+        raise ValueError(f"No MIDI output matching '{device_name}'. Available: {ports}")
 
     async def start(self):
         """Start both the socket server and OSC server."""
@@ -126,6 +156,34 @@ class AbletonOSCDaemon:
                             self.osc_client.send_message(address, args)
                             response = {'status': 'sent'}
                             writer.write(json.dumps(response).encode() + b'\n')
+
+                    elif command == 'send_midi_cc':
+                        channel = message.get('channel', 0)
+                        cc_number = message.get('cc_number', 0)
+                        value = message.get('value', 0)
+                        device_name = message.get('device_name', '')
+
+                        try:
+                            midiout = self._get_midi_output(device_name)
+                            status_byte = 0xB0 | (channel & 0x0F)
+                            midiout.send_message([status_byte, cc_number & 0x7F, value & 0x7F])
+                            response = {
+                                'status': 'success',
+                                'message': f'Sent CC {cc_number}={value} ch {channel} to {device_name}'
+                            }
+                            logger.info(f"MIDI CC sent: ch={channel} cc={cc_number} val={value} -> {device_name}")
+                        except Exception as midi_err:
+                            response = {'status': 'error', 'message': str(midi_err)}
+                            logger.error(f"MIDI CC error: {midi_err}")
+                        writer.write(json.dumps(response).encode() + b'\n')
+
+                    elif command == 'list_midi_outputs':
+                        try:
+                            ports = self._list_midi_outputs()
+                            response = {'status': 'success', 'data': ports}
+                        except Exception as midi_err:
+                            response = {'status': 'error', 'message': str(midi_err)}
+                        writer.write(json.dumps(response).encode() + b'\n')
 
                     elif command == 'get_status':
                         response = {

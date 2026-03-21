@@ -2507,6 +2507,68 @@ async def map_midi_cc(track_index: int, device_index: int, param_index: int, mid
 
 
 # =============================================================================
+# Category 15: Raw MIDI Output (via python-rtmidi in daemon)
+# =============================================================================
+
+@mcp.tool()
+async def send_midi_cc(channel: int, cc_number: int, value: int, device_name: str) -> str:
+    """Send a raw MIDI CC message to an external hardware device.
+
+    Useful for controlling hardware synths (e.g. Moog Sub 37) directly
+    from Claude without routing through an Ableton track.
+
+    Args:
+        channel: MIDI channel (0-15)
+        cc_number: CC number (0-127)
+        value: CC value (0-127)
+        device_name: Name (or substring) of the MIDI output device
+    """
+    try:
+        if not 0 <= channel <= 15:
+            return "Error: channel must be 0-15."
+        if not 0 <= cc_number <= 127:
+            return "Error: cc_number must be 0-127."
+        if not 0 <= value <= 127:
+            return "Error: value must be 0-127."
+        if not device_name:
+            return "Error: device_name is required. Use list_midi_outputs to see available devices."
+        client = await get_client()
+        result = await client.send_request("send_midi_cc", {
+            "channel": channel,
+            "cc_number": cc_number,
+            "value": value,
+            "device_name": device_name
+        })
+        if result.get('status') == 'error':
+            return f"Error: {result.get('message', 'Unknown error')}"
+        return f"Sent MIDI CC {cc_number}={value} on channel {channel} to '{device_name}'."
+    except Exception as e:
+        return f"Error sending MIDI CC: {str(e)}"
+
+
+@mcp.tool()
+async def list_midi_outputs() -> str:
+    """List all available MIDI output devices.
+
+    Use this to discover device names for send_midi_cc.
+    """
+    try:
+        client = await get_client()
+        result = await client.send_request("list_midi_outputs", {})
+        if result.get('status') == 'error':
+            return f"Error: {result.get('message', 'Unknown error')}"
+        ports = result.get('data', [])
+        if not ports:
+            return "No MIDI output devices found."
+        lines = ["Available MIDI outputs:"]
+        for i, name in enumerate(ports):
+            lines.append(f"  [{i}] {name}")
+        return "\n".join(lines)
+    except Exception as e:
+        return f"Error listing MIDI outputs: {str(e)}"
+
+
+# =============================================================================
 # Entry Point
 # =============================================================================
 
