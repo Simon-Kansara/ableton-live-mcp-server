@@ -2507,32 +2507,50 @@ async def map_midi_cc(track_index: int, device_index: int, param_index: int, mid
 
 
 # =============================================================================
-# Category 15: Raw MIDI Output (via python-rtmidi in daemon)
+# Category 15: External Hardware MIDI (via track routing + python-rtmidi)
 # =============================================================================
 
-@mcp.tool()
-async def send_midi_cc(channel: int, cc_number: int, value: int, device_name: str) -> str:
-    """Send a raw MIDI CC message to an external hardware device.
+async def _resolve_track_midi_device(client, track_index: int) -> str:
+    """Query a track's output routing type to resolve the MIDI device name."""
+    result = await client.send_request("send_message", {
+        "address": "/live/track/get/output_routing_type",
+        "args": [track_index]
+    })
+    if result.get('status') != 'success':
+        raise RuntimeError(f"Could not read output routing for track {track_index}")
+    data = result.get('data', [])
+    device = _val(data, fallback=None)
+    if not device or device == "[timeout]":
+        raise RuntimeError(f"Track {track_index} output routing returned no device")
+    return str(device)
 
-    Useful for controlling hardware synths (e.g. Moog Sub 37) directly
-    from Claude without routing through an Ableton track.
+
+@mcp.tool()
+async def send_midi_cc(track_index: int, channel: int, cc_number: int, value: int) -> str:
+    """Send a raw MIDI CC message out through an Ableton MIDI track to external hardware.
+
+    The track must already be routed to the target MIDI device (e.g. Moog Sub 37)
+    via Ableton's output routing. Use get_track_output_routing to verify routing,
+    or set_track_output_routing to configure it.
 
     Args:
+        track_index: Track index (0-based) — must be a MIDI track routed to external device
         channel: MIDI channel (0-15)
         cc_number: CC number (0-127)
         value: CC value (0-127)
-        device_name: Name (or substring) of the MIDI output device
     """
     try:
+        err = _check_index(track_index=track_index)
+        if err:
+            return err
         if not 0 <= channel <= 15:
             return "Error: channel must be 0-15."
         if not 0 <= cc_number <= 127:
             return "Error: cc_number must be 0-127."
         if not 0 <= value <= 127:
             return "Error: value must be 0-127."
-        if not device_name:
-            return "Error: device_name is required. Use list_midi_outputs to see available devices."
         client = await get_client()
+        device_name = await _resolve_track_midi_device(client, track_index)
         result = await client.send_request("send_midi_cc", {
             "channel": channel,
             "cc_number": cc_number,
@@ -2541,16 +2559,85 @@ async def send_midi_cc(channel: int, cc_number: int, value: int, device_name: st
         })
         if result.get('status') == 'error':
             return f"Error: {result.get('message', 'Unknown error')}"
-        return f"Sent MIDI CC {cc_number}={value} on channel {channel} to '{device_name}'."
+        return f"Sent CC {cc_number}={value} on ch {channel} via track {track_index} -> {device_name}."
     except Exception as e:
         return f"Error sending MIDI CC: {str(e)}"
 
 
 @mcp.tool()
-async def list_midi_outputs() -> str:
-    """List all available MIDI output devices.
+async def send_midi_note(track_index: int, channel: int, pitch: int, velocity: int, duration_ms: int = 250) -> str:
+    """Send a MIDI note (on + off) out through an Ableton MIDI track to external hardware.
 
-    Use this to discover device names for send_midi_cc.
+    Triggers a single note on the external device connected to this track's
+    output routing. Useful for playing notes on hardware synths like a Moog Sub 37.
+
+    Args:
+        track_index: Track index (0-based) — must be a MIDI track routed to external device
+        channel: MIDI channel (0-15)
+        pitch: MIDI note number (0-127, e.g. 60 = middle C)
+        velocity: Note velocity (0-127)
+        duration_ms: Note duration in milliseconds (default 250)
+    """
+    try:
+        err = _check_index(track_index=track_index)
+        if err:
+            return err
+        if not 0 <= channel <= 15:
+            return "Error: channel must be 0-15."
+        if not 0 <= pitch <= 127:
+            return "Error: pitch must be 0-127."
+        if not 0 <= velocity <= 127:
+            return "Error: velocity must be 0-127."
+        if duration_ms < 1:
+            return "Error: duration_ms must be >= 1."
+        client = await get_client()
+        device_name = await _resolve_track_midi_device(client, track_index)
+        result = await client.send_request("send_midi_note", {
+            "channel": channel,
+            "pitch": pitch,
+            "velocity": velocity,
+            "duration_ms": duration_ms,
+            "device_name": device_name
+        })
+        if result.get('status') == 'error':
+            return f"Error: {result.get('message', 'Unknown error')}"
+        return f"Sent note {pitch} vel={velocity} dur={duration_ms}ms on ch {channel} via track {track_index} -> {device_name}."
+    except Exception as e:
+        return f"Error sending MIDI note: {str(e)}"
+
+
+@mcp.tool()
+async def get_track_output_routing(track_index: int) -> str:
+    """Get the output routing type and channel for a track.
+
+    Use this to verify a track is routed to the correct external MIDI device
+    before sending CC or note data via send_midi_cc / send_midi_note.
+
+    Args:
+        track_index: Track index (0-based)
+    """
+    try:
+        err = _check_index(track_index=track_index)
+        if err:
+            return err
+        client = await get_client()
+        out_type = await _safe_query(client, "/live/track/get/output_routing_type", [track_index])
+        out_ch = await _safe_query(client, "/live/track/get/output_routing_channel", [track_index])
+        return (
+            f"Track {track_index} output routing:\n"
+            f"  Type: {_val(out_type)}\n"
+            f"  Channel: {_val(out_ch)}"
+        )
+    except Exception as e:
+        return f"Error getting output routing: {str(e)}"
+
+
+@mcp.tool()
+async def list_midi_outputs() -> str:
+    """List all available system MIDI output devices.
+
+    Shows MIDI ports visible to the OS, useful for verifying which devices
+    are available for track routing.
     """
     try:
         client = await get_client()

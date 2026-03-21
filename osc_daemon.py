@@ -177,6 +177,34 @@ class AbletonOSCDaemon:
                             logger.error(f"MIDI CC error: {midi_err}")
                         writer.write(json.dumps(response).encode() + b'\n')
 
+                    elif command == 'send_midi_note':
+                        channel = message.get('channel', 0)
+                        pitch = message.get('pitch', 60)
+                        velocity = message.get('velocity', 100)
+                        duration_ms = message.get('duration_ms', 250)
+                        device_name = message.get('device_name', '')
+
+                        try:
+                            midiout = self._get_midi_output(device_name)
+                            note_on = 0x90 | (channel & 0x0F)
+                            note_off = 0x80 | (channel & 0x0F)
+                            midiout.send_message([note_on, pitch & 0x7F, velocity & 0x7F])
+                            # Schedule note off after duration
+                            asyncio.get_event_loop().call_later(
+                                duration_ms / 1000.0,
+                                midiout.send_message,
+                                [note_off, pitch & 0x7F, 0]
+                            )
+                            response = {
+                                'status': 'success',
+                                'message': f'Sent note {pitch} vel={velocity} dur={duration_ms}ms ch {channel} to {device_name}'
+                            }
+                            logger.info(f"MIDI note sent: ch={channel} pitch={pitch} vel={velocity} dur={duration_ms}ms -> {device_name}")
+                        except Exception as midi_err:
+                            response = {'status': 'error', 'message': str(midi_err)}
+                            logger.error(f"MIDI note error: {midi_err}")
+                        writer.write(json.dumps(response).encode() + b'\n')
+
                     elif command == 'list_midi_outputs':
                         try:
                             ports = self._list_midi_outputs()
